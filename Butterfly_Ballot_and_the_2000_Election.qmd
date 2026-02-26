@@ -1,0 +1,271 @@
+---
+title: "Case Study 1: The Butterfly Ballot and the 2000 Election in Florida Palm Beach"
+authors: "Amy Tang, Evelyn Zuo, Selina Fang"
+date: 10-03-2025
+format: 
+  pdf:
+    keep-tex: true
+    include-in-header: 
+       text: |
+         \usepackage{fvextra}
+         \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+         \DefineVerbatimEnvironment{OutputCode}{Verbatim}{breaklines,commandchars=\\\{\}}
+    geometry: 
+      - left=1in
+      - right=1in
+      - top=1in
+      - bottom=1in
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+# Part 1 Introduction
+
+Voting is a formal political activity characterized by fairness, just, and transparency. The 2000 U.S. presidential election was one of the closest and the most controversial events in US history. Although the vote counting process went through a rigorous recount, Democratic voters in Palm Beach County were still concerned about the confusing butterfly lay-out ballot, which may have caused them to accidentally vote for Reform Party candidate Pat Buchanan instead of Al Gore. This may alter the final outcome, as George.W Bush won the presidency by a narrow margin of fewer than 400 votes over Gore. Their concerns were not without reason: Buchanan received an unusually high number of votes in this county in Florida, compared to his votes in other counties in the state, which provides evidence that the confusing ballot likely caused an effect on the election outcome.
+
+Therefore, in order to promote social justice and reveal the true voting outcome, we aim to examine the true votes Buchanan should received based on the voting patterns in Florida. Specifically, we will analyze the vote patterns across all counties in Florida by constructing a **linear regression model** that captures the relationship between Buchanan’s and Bush’s vote counts based on the votes for Bush and Buchanana in the other 66 counties in Florida. We will then use **hypothesis testing** to evaluate the validity of our linear model. This allows us to construct a **prediction interval** and make inferences about the true number of votes for Buchanan in Palm Beach County. Additionally, we will **assess the conditions** for our data set to determine if a simple linear regression model can capture the data well, or if we need **transformation** to manipulate the data set to make interpretation and inferences reliable. Then, we can confidently estimate how many votes for Buchanan may have been miscast votes that were actually intended for Gore.
+
+# Part 2 Data Description
+
+The data set comes from The Statistical Sleuth, which provides 2000 US presidential election vote counts by county in Florida. In particular, it includes specific number of votes in each county in Florida for George W. Bush, which is from the Republican and Pat Buchanan, which is from the Reform Party.
+
+```{r}
+#| include: false
+# Loading necessary packages
+library(tidyverse)
+library(Sleuth2)      # the package containing the data for the case study
+library(kableExtra)   # for creating nicely formatted tables in Quarto
+
+# Loading the case study data
+election <- Sleuth2::ex0825
+
+# Creating a second dataset with Palm Beach County excluded
+election_wo_pb <- election |> filter(County != "Palm Beach")
+```
+
+We'll first provide a basic glimpse of relevant summary statistics of the data set.
+
+```{r}
+# Summarize full dataset (all 67 counties)
+summary(election) 
+```
+
+According to calculation by R, Buchanan's votes ranged from 9 to 3407 in counties in Florida with a mean of around 259 and a median of 114, while Bush's votes ranged from 1316 to 289456 with a mean of 43356 and a median of 20196. Overall speaking, the number of votes for Bush in 2000 is much more than the number of votes for votes for Buchannan in he state of Florida.
+
+The scatter plot below demonstrates the general relationship between votes of Bush and Buchanan in 2000, and each point represents the data in a county in Florida.
+
+```{r}
+# draw scatter plot of Buchanan vs. Bush votes (all counties)
+ggplot(election, aes(x=Bush2000, y=Buchanan2000)) + 
+  geom_point() +
+  ggtitle("Votes for Buchanan and Bush in 2000") +
+  theme_minimal()
+```
+
+As shown in the scatter plot, we can see a general positive relationship between the votes for Buchanan and votes for Bush in 2000. Additionally, we can also clearly identify the outlier in the data set: the data point for votes in Palm Beach county where the number of votes for Buchanan is extremely large. Therefore, in order to avoid distorting the data that may lead to biased conclusions, we will exclude this data point in the following data analysis.
+
+After removing the votes in Palm Beach County, we will provide a new overview of data by the summary statistics as shown below.
+
+```{r}
+# Summarize dataset excluding Palm Beach
+summary(election_wo_pb) 
+```
+
+According to the table, Buchanan's votes across Florida counties ranged from 9 to 1010 with a mean of around 211 and a median of 111, while Bush's votes ranged from 1316 to 289456 with a mean of 41697 and a median of 18300. In general, Bush won far more votes than Buchanan in each county in Florida.
+
+The scatter plot below demonstrates the general relationship between votes of Bush and Buchanan in 2000, and each point represents the data in a county in Florida. In this scatter plot, we exclude the data for Palm Beach county.
+
+```{r}
+# Scatter plot without Palm Beach
+ggplot(election_wo_pb, aes(x=Bush2000, y=Buchanan2000)) +
+  geom_point() +
+  ggtitle("Votes for Buchanan and Bush in 2000 without Palm Beach") +
+  theme_minimal()
+```
+
+As shown in the figure above, we can also see a positive relationship between votes for Bush and votes for Buchanan in 2000.
+
+# Part 3 Mathematical Modeling, Interpretation and inference
+
+## Fitted Simple Linear Regression and Hypothesis Testing
+
+In this section, we will first fit the linear regression model to the data set, and then, use hypothesis testing to check if we have sufficient statistical evidence to conclude that there is a relationship between Bush's votes and Buchanan's votes such that we can use Bush's votes to predict Buchanan's votes.
+
+First, we build a simple linear regression model using the counties in Florida, excluding Palm Beach county. The idea is to model the relationship between Buchanna’s votes and Bush’s votes across Florida. The model is, $E[Y_i \mid X_i] = \beta_0 + \beta_1 \cdot x_i$, where $Y_i$ = Buchanan Votes and $X_i$ =Bush Votes.
+
+```{r}
+library(Sleuth2)
+library(broom)
+library(dplyr)
+library(ggplot2)
+
+# Fit a simple linear regression model, predicting Buchanan votes from Bush votes and excluding Palm Beach
+fitted_model<-lm(Buchanan2000~Bush2000,data=election_wo_pb)
+summary(fitted_model) # display regression summary
+```
+
+Based on the data set, our fitted linear regression model of the relationship betwen votes for Buchanan and votes for Bush is $$\widehat{Y}_\text{Buchanan2000} = 65.57 + 0.003482 \cdot x_\text{Bush2000}$$
+
+### Assessing Conditions
+
+In order to determine if our simple linear regression model is reliable, we will check if the assumptions we made while constructing the linear regression model are satisfied for our data set. Specifically, we will assess independence, linearity, equal variance, and normality one by one.
+
+##### Checking Independence
+
+There is no specific diagnostic plot to assess the independence assumption. Independence depends on how the data were collected. In this dataset, each observation represents a separate county in Florida. Because the votes in one county were counted independently from those in other counties, it is reasonable to assume that the residuals are independent. The independence assumption is considered reasonable.
+
+##### Checking Linearity and Equal Variance
+
+```{r}
+# Plot residuals vs fitted values to check Linearity and Equal Variance
+fitted_model |> augment() |> ggplot(aes(x = .fitted, y = .resid)) + 
+  geom_point() + 
+  geom_hline(yintercept = 0, col = "red")
+```
+
+For linearity, we assume that the true mathematical relationship between votes for Bush in 2000 and Buchanan in 2000 is linear. To satisfy this condition, the points in the residual plot must show no systematic pattern between the fitted points and the residuals. According to the plot above, the individual points scatter randomly around the zero line, indicating that the assumption of linearity is satisfied. Therefore, we can conclude a linear relationship between Buchanan's and Bush's votes is appropriate, and this relationship can be explained by the fitted model rather than random noise.
+
+Then, for equal variance, we use the same fitted-residual plot to assess. Equal variance assumes that the variance of the residuals is constant for all fitted values of Bush's votes. To satisfy equal variance condition, the vertical spread of points should be consistent as we move along the x-axis. However, as the plot shows, the vertical spread for the residuals at around a fitted value of 80 is roughly 100, while the vertical spread at fitted value of 280 is around 400. This suggests that the vertical spread of residuals varies as we move along x-axis. Therefore, the data set fails to satisfy the equal variance assumption.
+
+##### Checking Normality
+
+```{r}
+# Check normality of residuals using Q-Q plot
+fitted_model |> augment() |> ggplot(aes(sample = .resid)) + 
+  geom_qq() + 
+  geom_qq_line(col = "blue") + 
+  xlab("Theoretical") + 
+  ylab("Sample")
+```
+
+Lastly, we will check the normality condition, which states that errors follow a normal distribution with mean 0 and standard deviation sigma. A QQ plot is used to assess this assumption by comparing the voting data’s distribution to a theoretical normal distribution. If this assumption is satisfied, the points should lie closely around the reference line. However, referring to the plot above, there exist points that deviates substantially from the reference line, which implies that sample quantiles differ from the thoeretical normal quantiles. Therefore, the data set for voting violates the normality condition, suggesting that the residuals are not normally distributed.
+
+Since the untransformed model violates equal-variance and Normality, we apply a log-log transformation and base inference on the transformed model.
+
+## Transformed simple linear regression model
+
+##### Conduct exploratory data analysis to guide selection of transformations
+
+Based on the histogram below for x variable Bush2000, the data is right skewed, so we need a log transformation in manipulating the votes for Bush2000 to make the distribution more symmetric and suitable for linear regression model.
+```{r}
+# Histogram of Bush votes to check whether we need to transform x.
+election_wo_pb |> ggplot(aes(x = Bush2000)) + geom_histogram()
+```
+
+After the transformation, the distribution of log(Bush2000) is more symmetrical and suitable for constructing linear regression model as shown in the graph below.
+
+```{r}
+# Histogram of log(Bush votes) to check whether the transformation of x is appropriate.
+election_wo_pb |> ggplot(aes(x = log(Bush2000))) + geom_histogram()
+```
+
+Then, we will examine the y variable. Based on the following histogram for y variable Buchanan2000, the data is right skewed, so we need a log transformation for the votes for Buchanan2000 to make the distribution more symmetric and suitable for linear regression model.
+
+```{r}
+# Histogram of Buchanan votes to check whether we need to transform y.
+election_wo_pb |> ggplot(aes(x = Buchanan2000)) + geom_histogram()
+```
+
+After the transformation, based on the graph below, the distribution of log(Buchanan2000) is not strongly skewed, indicating that it is suitable to do linear regression model.
+```{r}
+# Histogram of log(Buchanan votes) to check whether the transformation of y is appropriate.
+election_wo_pb |> ggplot(aes(x = log(Buchanan2000))) + geom_histogram()
+```
+
+##### Fit the model
+
+Then, we will fit a linear model to the transformed data set.
+
+```{r}
+# fit a log-log regression model after transformation
+new_fitted_model <- lm(log(Buchanan2000) ~ log(Bush2000), data = election_wo_pb)
+summary(new_fitted_model) # transformed model results
+```
+
+According to the R output, our new fitted model is: $$E[\log(\text{Buchanan2000}) \mid \log(\text{Bush2000})] = -2.34149 + 0.73096 \log(\text{Bush2000})$$
+
+##### Check the corresponding diagnostic plots
+
+Then we need to check the diagnostic plots to determine if the transformed data set satisfied the assumptions we made when constructing the linear mode.
+
+```{r}
+# Residuals vs. fitted values for the transformed model
+new_fitted_model |> augment() |> ggplot(aes(x = .fitted, y = .resid)) + geom_point() + geom_hline(yintercept = 0, col = "red")
+```
+
+This graph shows the residual vs. fitted value plots.In this graph, the vertical spread of the residuals is consistent throughout, which means that it meets the **equal variance** condition. Also, the graph shows that the points random scatters above and below the reference $y= 0$ line. It means that our transformed data set meets the **linearity** condition.
+
+```{r}
+# Q-Q plot for residuals of transformed model
+new_fitted_model |> augment() |> ggplot(aes(sample = .resid)) + geom_qq() + geom_qq_line(col = "blue") + xlab("Theoretical") + ylab("Sample")
+```
+
+We will use the QQ plot to assess **normality**. In this graph, the sample quantiles and the theoretical quantiles from a normal distribution fall along the reference line tightly, which means that it meets the normality.
+
+As we mentioned in previous discussion of **independence**, since we only transformed the data set, the data set still meet the independence assumption.
+
+Thus, after transformation, our new data set meets the assumptions. Then, our further interpretation and assumptions about the model is reliable.
+
+##### Create scatter plot after the transformations of both the variables
+
+```{r}
+# Scatter plot of the data points after transformation
+election_wo_pb |> ggplot(aes(x = log(Bush2000), y = log(Buchanan2000))) + geom_point()
+```
+
+After making sure that the transformed data set satisfied the assumptions, we put the transformed data set into a scatter plot as shown above. There is a positive trend between the natural logarithm of votes for Bush 2000 and natural logarithm of votes for Buchanan 2000, which aligns with the slope our fitted model $E[\log(\text{Buchanan2000}) \mid \log(\text{Bush2000})] = -2.34149 + 0.73096 \log(\text{Bush2000})$.
+
+## Interpretation and Analysis of the Final Regression Model
+
+From all the analysis above, we can determine that our final model of votes for Buchanan and votes for Bush across Florida counties excluding Palm Beach is: $$E[\log(\text{Buchanan2000}) \mid \log(\text{Bush2000})] = -2.34149 + 0.73096 \log(\text{Bush2000})$$ where log(Buchanan2000) is the natural logarithm of Buchanan's votes in a county and log(Bush2000) is the natural logarithm of Bush's votes in the county.
+
+Then, we visualize this relationship by creating a fitted regression line for our transformed data set as shown below.
+
+```{r}
+# Plot fitted regression line on transformed scale
+election_wo_pb |> 
+  ggplot(aes(x = log(Bush2000), y = log(Buchanan2000))) + geom_point() + geom_smooth(method = "lm", se = FALSE, color = "blue")
+summary(new_fitted_model) # the final regression summary
+```
+
+Referring to the fitted model R output above, the Standard Error of $\hat\beta_1$ is $1.669e-06$, which is very small. It indicates that our estimate is quite precise, with little sampling variability.
+
+Next, we're going to interpret the slope and intercept on the scale of logarithm. The intercept $-2.34149$ represents the expected number of average natural logarithm of Buchanan's votes when natural logarithm of Bush’s votes are zero. In practice, this situation is meaningless, but the intercept is essential in building regression model. The slope of $0.73096$ shows that on average, for every one more natural logarithm of vote Bush got, the natural logarithm of Buchanan votes is predicted to gain about an average of 0.003482.
+
+The p-value here is $< 2e-16$, which is less that 0.05. Since $p<0.05$, we have sufficient statistical evidence to conclude that there exists a relationship between Bush’s votes and Buchanan’s votes. Thus, the inferences we made based on this regression model is reliable.
+
+Furthermore, in order to make the interpretation more intuitive, we can converting the final model into: $$Median\{Buchanan2000 \mid log(Bush2000)\} = e^{-2.34149}Bush2000^{0.73096}$$ Since $e^{-2.34149}$ is positive, the median predicted number of Buchanan votes increases with Bush’s votes.
+
+In addition, we intend to interpret the slope of this regression model on the original scale of the data, taking $c=2$. The scratch work is $2^{0.73096}\approx1.66$. It indicates that a two-fold multiplicativе change in Bush's votes is associated with an estimated multiplicative change of 1.66 in the median Buchanan's votes.
+
+Since we have confirmed that our linear model is valid and statistically significant, we can use this linear model to predict the actual number of votes intended for Buchanan in Palm Beach county, and also the number of votes that Gore might should receive more in Palm Beach.
+
+In order to find the number of votes that Buchanan should have received in Palm Beach county in 2000, we will use R to generate a "best guess" of the value and use the prediction interval to make our prediction more accurate by giving the range where we expect the actual value of a single new observation will fall.
+
+```{r}
+# Using the final model to create the 95% prediction interval of the natural logarithm of Buchanan votes in Palm Beach given Bush's votes
+newdata <- data.frame(Bush2000 = 152846)  # Actual Palm Beach Bush votes
+predict(new_fitted_model, newdata, interval = "prediction") #The 95% Prediction Interval of the natural logarithm of Buchanan votes in Palm Beach
+```
+
+Based on calculation by R, our best guess towards the actual natural logarithm of votes Buchanan received in Palm Beach county in 2000 is 6.384143 votes when Bush received 152846 votes in Palm Beach county in 2000. The 95% prediction interval for the natural logarithm of Buchanan’s votes is \[5.524656, 7.24363\]. Take the exponent of both endpoints to return to the original vote scale gives approximately $e^{5.524656} \approx 250$ and $e^{7.24363} \approx 1399$. Thus, we are 95% confident that the median Buchanan's votes among the subpopulation of Bush's votes with 152846 is on average between 250 and 1399.
+
+However, the real votes for Buchanan in Palm beach was 3407, which was higher than the upper bound of our prediction. This result indicates that the data is likely to be abnormal, and it's very likely that Democratic voters accidentally vote for Reform Party candidate Pat Buchanan.
+
+From this, we can then infer the number of votes voted for Buchanan that is actually intended for Gore using our best guess value. Specifically, we calculate the actual predicted vote for Buchanan in Palm Beach county, which is $e^{6.384143} \approx 592$. Therefore, approximately 592 votes are actually intended for Buchanan. Then, we can get the number of votes intended for Gore, given by $3407 - 592 = 2815$. To conclude, approximately 2815 votes for Gore are accidentally voted for Buchanan in Palm Beach county in 2000.
+
+# Part 4 Discussion
+
+The goal of this case study was to examine the unusually high numbers of votes for Buchanan in Palm Beach by finding the statistical significant models that can well estimate normal voting patterns in order to correct the miscast votes.
+
+The final regression model shows that Buchanan's votes in Palm Beach were far higher than expected when compared with trends in the rest of the counties in Florida. Our model predicted about 592 votes, with a 95% prediction interval ranging from roughly 250 to 1,399, yet the county reported 3,407. This strongly suggests that the Buchanan votes in Palm Beach was abnormally high in the 2000 election in Palm Beach.
+
+This finding connects back to the broader issue of election fairness. The flaw in the ballot design may have influenced the outcome of the presidential race. Therefore, the final result might not have fully reflected the true will of the voters.
+
+The strength with our statistical analysis is that, we used a reliable hypothesis testing method t-test and got a relatively small p value. It suggests that our linear regression model is valid in estimating real life situations.
+
+At the same time, our study has some limitations. Our conclusion depends on a simple linear model that may not capture all feature of the voting patterns. In real-world issues, there are more complicated elements that might influence the result of the voting decision in Palm Beach. The assumption that voting patterns across Florida are consistent is not fully justified since counties might differ in political preferences. Besides, our findings are limited to Florida in 2000, and the sample size could be expanded to explore additional details of the election.
+
+Finally, the association between Bush and Buchanan votes cannot prove that the butterfly ballot directly caused the miscast votes. We only suggest a very unusual pattern that is consistent with the ballot explanation.
